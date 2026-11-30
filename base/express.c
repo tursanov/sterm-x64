@@ -1974,6 +1974,13 @@ static bool check_integrator(const uint8_t *data, size_t len)
 	return memmem(data, len, integrator, sizeof(integrator) - 1) != NULL;
 }
 
+static void clr_x3_data(void)
+{
+	clr_x3_grids();
+	clr_x3_icons();
+//	clr_x3_xslt();
+}
+
 /* Предварительная обработка ответа */
 static void preexecute_resp(void)
 {
@@ -1981,6 +1988,7 @@ static void preexecute_resp(void)
 	bool no_print = true, init = TST_FLAG(ZBp, GDF_REQ_INIT);
 	clear_bank_info_ex(&bd);
 	if (init){
+		clr_x3_data();
 		sync_date();
 		if (!resp_executing)
 			return;
@@ -2033,15 +2041,15 @@ static void preexecute_resp(void)
 					RedrawScr(false, get_main_title());
 					log_dbg("use_integrator = %d.", use_integrator);
 					check_x3_grids(text_buf, l);
-					log_dbg("need_grids_update_sprn = %d; need_grids_update_kkt = %d.",
-						need_grids_update_sprn(), need_grids_update_kkt());
+					log_dbg("need_grids_sync_sprn = %d; need_grids_sync_kkt = %d.",
+						need_grids_sync_sprn(), need_grids_sync_kkt());
 					check_x3_icons(text_buf, l);
-					log_dbg("need_icons_update_sprn = %d; need_icons_update_kkt = %d.",
-						need_icons_update_sprn(), need_icons_update_kkt());
+					log_dbg("need_icons_sync_sprn = %d; need_icons_sync_kkt = %d.",
+						need_icons_sync_sprn(), need_icons_sync_kkt());
 					check_x3_kkt_patterns(text_buf, l);
-					log_dbg("need_patterns_update = %d.", need_patterns_update());
+					log_dbg("need_patterns_sync = %d.", need_patterns_sync());
 					check_x3_xslt(text_buf, l);
-					log_dbg("need_xslt_update = %d.", need_xslt_update());
+					log_dbg("need_xslt_sync = %d.", need_xslt_sync());
 				}
 				break;
 		}
@@ -2324,17 +2332,17 @@ bool find_pos_data(int *nr)
 uint32_t need_x3_sync(void)
 {
 	uint32_t ret = X3_SYNC_NONE;
-	if (need_grids_update_sprn())
+	if (need_grids_sync_sprn())
 		ret |= X3_SYNC_SPRN_GRIDS;
-	if (need_grids_update_kkt())
+	if (need_grids_sync_kkt())
 		ret |= X3_SYNC_KKT_GRIDS;
-	if (need_icons_update_sprn())
+	if (need_icons_sync_sprn())
 		ret |= X3_SYNC_SPRN_ICONS;
-	if (need_icons_update_kkt())
+	if (need_icons_sync_kkt())
 		ret |= X3_SYNC_KKT_ICONS;
-	if (need_patterns_update())
+	if (need_patterns_sync())
 		ret |= X3_SYNC_KKT_PATTERNS;
-	if (need_xslt_update())
+	if (need_xslt_sync())
 		ret |= X3_SYNC_XSLT;
 	return ret;
 }

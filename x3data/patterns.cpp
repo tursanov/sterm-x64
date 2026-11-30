@@ -96,7 +96,7 @@ static time_t get_local_patterns_date(void)
 	return ret;
 }
 
-static bool need_patterns_update(const string &x3_version)
+static bool need_patterns_sync(const string &x3_version)
 {
 	bool ret = false;
 	time_t old_t = get_local_patterns_date(), new_t = jul_date_to_unix_date(x3_version.c_str());
@@ -107,9 +107,9 @@ static bool need_patterns_update(const string &x3_version)
 	return ret;
 }
 
-bool need_patterns_update(void)
+bool need_patterns_sync(void)
 {
-	return need_patterns_update(x3_kkt_patterns_version);
+	return need_patterns_sync(x3_kkt_patterns_version);
 }
 
 static int clr_selector(const struct dirent *entry)
@@ -381,7 +381,7 @@ static bool download_patterns()
 bool sync_patterns()
 {
 	bool ret = true;
-	if (need_patterns_update(x3_kkt_patterns_version)){
+	if (need_patterns_sync(x3_kkt_patterns_version)){
 		req_type = req_patterns;
 		ret = download_patterns();
 	}else

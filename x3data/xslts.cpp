@@ -98,14 +98,25 @@ bool XSLTInfo::parse(const uint8_t *data, size_t len)
 	return ret;
 }
 
+/* Список таблиц XSLT, полученный из "Экспресс" */
+static list<XSLTInfo> x3_xslt;
+
+bool has_x3_xslt()
+{
+	return !x3_xslt.empty();
+}
+
+void clr_x3_xslt()
+{
+	x3_xslt.clear();
+}
+
 static list<XSLTInfo> xslt_to_create;
 static list<XSLTInfo>::const_iterator xslt_to_create_ptr = xslt_to_create.cbegin();
-static list<XSLTInfo> xslt_to_remove;
-static list<XSLTInfo> xslt_failed;
 
-bool need_xslt_update()
+bool need_xslt_sync()
 {
-	return !xslt_to_create.empty() || !xslt_to_remove.empty();
+	return !xslt_to_create.empty();
 }
 
 static regex_t reg;
@@ -122,7 +133,6 @@ static int xslt_selector(const struct dirent *entry)
 static void check_stored_xslt(const list<XSLTInfo> &x3_xslt)
 {
 	xslt_to_create.clear();
-	xslt_to_remove.clear();
 /* Создаём список таблиц XSLT, хранящихся на диске */
 	if (!create_folder_if_need(XSLT_FOLDER)){
 		log_err("Каталог " XSLT_FOLDER " не существует и не может быть создан.");
@@ -155,14 +165,8 @@ static void check_stored_xslt(const list<XSLTInfo> &x3_xslt)
 		bool found = false;
 		for (const auto &p1 : stored_xslt){
 			if (strcmp(p1.idx(), p.idx()) != 0)
-				continue;
-			else if (p.isNewer(p1))
-				xslt_to_remove.push_back(p1);
-#if !defined __KEEP_NEWER_XSLT__
-			else if (p1.isNewer(p))
-				xslt_to_remove.push_back(p1);
-#endif
-			else
+				;
+			else if (p.isSameDate(p1))
 				found = true;
 		}
 		if (!found)
@@ -273,36 +277,6 @@ static bool store_xslt(const XSLTInfo &xi)
 	return ret;
 }
 
-/* Удаление таблицы XSLT с диска */
-static bool remove_xslt(const XSLTInfo &xi)
-{
-	static char path[PATH_MAX];
-	int len __attribute__((unused)) =
-		snprintf(path, ASIZE(path), XSLT_FOLDER "/%s.XSL", xi.name().c_str());
-#if defined __SMART_X3_DATA_REMOVE__
-	int n = 0;
-	for (uint8_t mask = 0; mask < 8; mask++){
-		for (int i = 0; i < 3; i++){
-			int idx = len - i - 1;
-			path[idx] &= 0x9f;
-			path[idx] |= 0x40;
-			if (mask & (1 << i))
-				path[idx] |= 0x20;
-		}
-		if (unlink(path) == 0)
-			n++;
-		else if (errno != ENOENT)
-			log_sys_err("Ошибка удаления таблицы XSLT %s:", path);
-	}
-	return n > 0;
-#else
-	bool ret = unlink(path) == 0;
-	if (!ret)
-		log_sys_err("Ошибка удаления таблицы XSLT %s:", path);
-	return ret;
-#endif		/* __SMART_X3_DATA_REMOVE__ */
-}
-
 /* Вызывается после получения ответа на запрос таблицы XSLT */
 void on_response_xslt(void)
 {
@@ -359,41 +333,126 @@ void on_response_xslt(void)
 	}
 }
 
-/* Начало синхронизации таблиц XSLT с "Экспресс" */
-static bool sync_xslt(list<XSLTInfo> &xslt_to_create, list<XSLTInfo> &xslt_to_remove, list<XSLTInfo> &xslt_failed)
+/* Удаление таблицы XSLT с диска */
+static bool remove_xslt(const XSLTInfo &xi)
 {
-	if (!need_xslt_update())
-		return true;
-	bool ok = true;
-	char txt[256];
-	size_t n = 0;
-	xslt_failed.clear();
-	list<XSLTInfo> _xslt_to_create, _xslt_to_remove;
-/* Сначала удаляем старые таблицы XSLT */
-	for (const auto &p : xslt_to_remove){
-		if (remove_xslt(p))
+	static char path[PATH_MAX];
+	int len __attribute__((unused)) =
+		snprintf(path, ASIZE(path), XSLT_FOLDER "/%s.XSL", xi.name().c_str());
+#if defined __SMART_X3_DATA_REMOVE__
+	int n = 0;
+	for (uint8_t mask = 0; mask < 8; mask++){
+		for (int i = 0; i < 3; i++){
+			int idx = len - i - 1;
+			path[idx] &= 0x9f;
+			path[idx] |= 0x40;
+			if (mask & (1 << i))
+				path[idx] |= 0x20;
+		}
+		if (unlink(path) == 0)
 			n++;
-		else
-			_xslt_to_remove.push_back(p);
+		else if (errno != ENOENT)
+			log_sys_err("Ошибка удаления таблицы XSLT %s:", path);
 	}
-	xslt_to_remove.assign(_xslt_to_remove.cbegin(), _xslt_to_remove.cend());
-/* Затем начинаем закачку новых */
-	for (const auto &p : xslt_to_create){
-		snprintf(txt, ASIZE(txt), "Загрузка таблицы XSLT %s (%zu из %zu)",
-			p.name().c_str(), (n + 1), xslt_to_create.size());
-		send_xslt_request(p);
-		break;
+	return n > 0;
+#else
+	bool ret = unlink(path) == 0;
+	if (!ret)
+		log_sys_err("Ошибка удаления таблицы XSLT %s:", path);
+	return ret;
+#endif		/* __SMART_X3_DATA_REMOVE__ */
+}
+
+/* Удаление таблиц XSLT с диска */
+template <typename container>
+static int remove_xslts(const container &xslts_to_remove)
+{
+	int ret = 0;
+	for (const auto &p : xslts_to_remove){
+		if (remove_xslt(p))
+			ret++;
 	}
-	return ok;
+	return ret;
+}
+
+/* Начало синхронизации таблиц XSLT с "Экспресс" */
+static bool sync_xslt(list<XSLTInfo> &xslt_to_create)
+{
+	if (need_xslts_sync() && !xslts_to_create.empty())
+		send_xslt_request(xslts_to_create.front());
+	return true;
 }
 
 bool sync_xslt()
 {
 	bool ret = true;
-	if (need_xslt_update()){
+	if (need_xslt_sync()){
 		req_type = req_xslt;
 		xslt_to_create_ptr = xslt_to_create.cbegin();
-		ret = sync_xslt(xslt_to_create, xslt_to_remove, xslt_failed);
+		ret = sync_xslt(xslt_to_create);
 	}
+	return ret;
+}
+
+/* Удаление ненужных таблиц XSLT */
+static int adjust_stored_xslts(const list<GridInfo> &x3_xslts, bool (*find_fn)(list<GridInfo> &))
+{
+	log_dbg("%d x3_xslts.", x3_xslts.size());
+	int ret = 0;
+	list<GridInfo> stored_xslts;
+	find_fn(stored_xslts);
+	std::map<uint8_t, vector<GridInfo>> xslts;
+/* Создаём список таблиц XSLT на диске с учётом повторяющихся идентификаторов */
+	for (const auto &p : stored_xslts){
+		uint8_t id = p.id();
+		auto pp = xslts.find(id);
+		if (pp == xslts.end())
+			xslts[id].push_back(p);
+		else
+			pp->second.push_back(p);
+	}
+/* Сортируем списки таблиц XSLT для каждого идентификатора по убыванию даты */
+	for (auto &p : xslts){
+		if (p.second.size() > 1)
+			sort(p.second.begin(), p.second.end(), [](const auto &a, const auto &b){
+				return a.isNewer(b);
+				});
+	}
+/* Удаляем ненужные элементы */
+	for (auto &p : xslts){
+		auto &v = p.second;
+		auto px3 = find_if(x3_xslts.begin(), x3_xslts.end(), [p](const auto &gi){
+			return gi.id() == p.first;});
+		if (px3 == x3_xslts.end())
+			v.erase(v.begin());
+		else{
+			auto pp = find_if(v.begin(), v.end(), [px3](const auto &gi){
+				return gi.isSameDate(*px3);});
+			if (pp == v.end())
+				v.erase(v.begin());
+			else
+				v.erase(pp);
+		}
+		if (!v.empty())
+			ret += remove_xslts(v);
+	}
+	return ret;
+}
+
+static inline int adjust_stored_xslts_sprn()
+{
+	return adjust_stored_xslts(x3_xslts_sprn, find_stored_xslts_sprn);
+}
+
+static inline int adjust_stored_xslts_kkt()
+{
+	return adjust_stored_xslts(x3_xslts_kkt, find_stored_xslts_kkt);
+}
+
+int adjust_stored_xslts()
+{
+	int ret = 0;
+	ret += adjust_stored_xslts_sprn();
+	ret += adjust_stored_xslts_kkt();
 	return ret;
 }

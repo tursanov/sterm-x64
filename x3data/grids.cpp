@@ -139,6 +139,17 @@ bool GridInfo::parse(const uint8_t *data, size_t len)
 static list<GridInfo> x3_grids_sprn;
 static list<GridInfo> x3_grids_kkt;
 
+bool has_x3_grids()
+{
+	return !x3_grids_sprn.empty() || !x3_grids_kkt.empty();
+}
+
+void clr_x3_grids()
+{
+	x3_grids_kkt.clear();
+	x3_grids_sprn.clear();
+}
+
 static list<GridInfo> grids_to_create_sprn;
 static list<GridInfo>::const_iterator grids_to_create_sprn_ptr = grids_to_create_sprn.cbegin();
 
@@ -163,12 +174,12 @@ static inline void clr_grid_lists()
 	clr_grid_lst_kkt();
 }
 
-bool need_grids_update_sprn()
+bool need_grids_sync_sprn()
 {
 	return !grids_to_create_sprn.empty();
 }
 
-bool need_grids_update_kkt()
+bool need_grids_sync_kkt()
 {
 	return !grids_to_create_kkt.empty();
 }
@@ -535,7 +546,7 @@ static int remove_grids(const container &grids_to_remove)
 /* Начало синхронизации разметок бланков с "Экспресс" */
 static bool sync_grids(list<GridInfo> &grids_to_create)
 {
-	if (need_grids_update() && !grids_to_create.empty())
+	if (need_grids_sync() && !grids_to_create.empty())
 		send_grid_request(grids_to_create.front());
 	return true;
 }
@@ -543,7 +554,7 @@ static bool sync_grids(list<GridInfo> &grids_to_create)
 bool sync_grids_sprn()
 {
 	bool ret = true;
-	if (need_grids_update_sprn()){
+	if (need_grids_sync_sprn()){
 		req_type = req_grid_sprn;
 		grids_to_create_sprn_ptr = grids_to_create_sprn.cbegin();
 		ret = sync_grids(grids_to_create_sprn);
@@ -555,7 +566,7 @@ bool sync_grids_sprn()
 bool sync_grids_kkt()
 {
 	bool ret = true;
-	if (need_grids_update_kkt()){
+	if (need_grids_sync_kkt()){
 		req_type = req_grid_kkt;
 		grids_to_create_kkt_ptr = grids_to_create_kkt.cbegin();
 		ret = sync_grids(grids_to_create_kkt);

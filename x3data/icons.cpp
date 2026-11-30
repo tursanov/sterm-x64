@@ -100,46 +100,53 @@ bool IconInfo::parse(const uint8_t *data, size_t len)
 	return ret;
 }
 
+/* Список пиктограмм, полученный из "Экспресс" */
+static list<IconInfo> x3_icons_sprn;
+static list<IconInfo> x3_icons_kkt;
+
+bool has_x3_icons()
+{
+	return !x3_icons_sprn.empty() || !x3_icons_kkt.empty();
+}
+
+void clr_x3_icons()
+{
+	x3_icons_kkt.clear();
+	x3_icons_sprn.clear();
+}
+
 static list<IconInfo> icons_to_create_sprn;
 static list<IconInfo>::const_iterator icons_to_create_sprn_ptr = icons_to_create_sprn.cbegin();
-static list<IconInfo> icons_to_remove_sprn;
 
 static list<IconInfo> icons_to_create_kkt;
 static list<IconInfo>::const_iterator icons_to_create_kkt_ptr = icons_to_create_kkt.cbegin();
-static list<IconInfo> icons_to_remove_kkt;
 
-static void clr_icon_lists(list<IconInfo> &icons_to_create, list<IconInfo> &icons_to_remove)
+static inline void clr_icon_lst_sprn()
 {
-	icons_to_create.clear();
-	icons_to_remove.clear();
-}
-
-static inline void clr_icon_lists_sprn()
-{
-	clr_icon_lists(icons_to_create_sprn, icons_to_remove_sprn);
+	icons_to_create_sprn.clear();
 	icons_to_create_sprn_ptr = icons_to_create_sprn.cbegin();
 }
 
-static inline void clr_icon_lists_kkt()
+static inline void clr_icon_lst_kkt()
 {
-	clr_icon_lists(icons_to_create_kkt, icons_to_remove_kkt);
+	icons_to_create_kkt.clear();
 	icons_to_create_kkt_ptr = icons_to_create_kkt.cbegin();
 }
 
 static inline void clr_icon_lists()
 {
-	clr_icon_lists_sprn();
-	clr_icon_lists_kkt();
+	clr_icon_lst_sprn();
+	clr_icon_lst_kkt();
 }
 
-bool need_icons_update_sprn()
+bool need_icons_sync_sprn()
 {
-	return !icons_to_create_sprn.empty() || !icons_to_remove_sprn.empty();
+	return !icons_to_create_sprn.empty();
 }
 
-bool need_icons_update_kkt()
+bool need_icons_sync_kkt()
 {
-	return !icons_to_create_kkt.empty() || !icons_to_remove_kkt.empty();
+	return !icons_to_create_kkt.empty();
 }
 
 static regex_t reg;
@@ -205,10 +212,10 @@ static bool find_stored_icons_kkt(list<IconInfo> &stored_icons)
  * Создание списков пиктограмм для закачки/удаления на основании списка
  * из "Экспресс" и файлов на диске.
  */
-static void check_stored_icons(const list<IconInfo> &x3_icons, list<IconInfo> &icons_to_create, list<IconInfo> &icons_to_remove,
+static void check_stored_icons(const list<IconInfo> &x3_icons, list<IconInfo> &icons_to_create,
 	bool (*find_fn)(list<IconInfo> &))
 {
-	clr_icon_lists(icons_to_create, icons_to_remove);
+	icons_to_create.clear();
 /* Создаём список пиктограмм, хранящихся в терминале */
 	list<IconInfo> stored_icons;
 	find_fn(stored_icons);
@@ -217,39 +224,30 @@ static void check_stored_icons(const list<IconInfo> &x3_icons, list<IconInfo> &i
 		bool found = false;
 		for (const auto &p1 : stored_icons){
 			if (p1.id() != p.id())
-				continue;
-			else if (p.isNewer(p1))
-				icons_to_remove.push_back(p1);
-			else if (p1.isNewer(p))
-				icons_to_remove.push_back(p1);
-			else
+				;
+			else if (p.isSameDate(p1))
 				found = true;
 		}
 		if (!found)
 			icons_to_create.push_back(p);
 	}
-/* Ищем пиктограммы для удаления */
-/*	for (const auto &p : stored_icons){
-		if (find_if(x3_icons.cbegin(), x3_icons.cend(),
-				[p](const IconInfo &gi) {return gi.id() == p.id();}) == x3_icons.cend())
-			icons_to_remove.push_back(p);
-	}*/
 }
 
 /* Создание списка пиктограмм для БПУ */
 static inline void check_stored_icons_sprn(const list<IconInfo> &x3_icons)
 {
-	check_stored_icons(x3_icons, icons_to_create_sprn, icons_to_remove_sprn, find_stored_icons_sprn);
+	check_stored_icons(x3_icons, icons_to_create_sprn, find_stored_icons_sprn);
 }
 
 /* Создание списка пиктограмм для ККТ */
 static inline void check_stored_icons_kkt(const list<IconInfo> &x3_icons)
 {
-	check_stored_icons(x3_icons, icons_to_create_kkt, icons_to_remove_kkt, find_stored_icons_kkt);
+	check_stored_icons(x3_icons, icons_to_create_kkt, find_stored_icons_kkt);
 }
 
 /* Поиск в абзаце ответа идентификаторов пиктограмм для БПУ/ККТ */
-static bool check_x3_icons(const uint8_t *data, size_t len, list<IconInfo> &x3_icons_sprn, list<IconInfo> &x3_icons_kkt)
+static bool check_x3_icons(const uint8_t *data, size_t len, list<IconInfo> &x3_icons_sprn,
+	list<IconInfo> &x3_icons_kkt)
 {
 	if ((data == NULL) || (len == 0))
 		return false;
@@ -273,7 +271,6 @@ static bool check_x3_icons(const uint8_t *data, size_t len, list<IconInfo> &x3_i
 
 bool check_x3_icons(const uint8_t *data, size_t len)
 {
-	list<IconInfo> x3_icons_sprn, x3_icons_kkt;
 	bool ret = check_x3_icons(data, len, x3_icons_sprn, x3_icons_kkt);
 	if (ret){
 		check_stored_icons_sprn(x3_icons_sprn);
@@ -416,17 +413,6 @@ static bool store_icon(const IconInfo &gi)
 	return ret;
 }
 
-/* Удаление пиктограммы с диска */
-static bool remove_icon(const IconInfo &gi)
-{
-	static char path[PATH_MAX];
-	snprintf(path, ASIZE(path), ICONS_FOLDER "/%s.BMP", gi.name().c_str());
-	bool ret = unlink(path) == 0;
-	if (!ret)
-		log_sys_err("Ошибка удаления пиктограммы %s:", path);
-	return ret;
-}
-
 /* Вызывается после получения ответа на запрос пиктограммы БПУ/ККТ */
 void on_response_icon(void)
 {
@@ -496,23 +482,35 @@ void on_response_icon(void)
 	}
 }
 
-/* Начало синхронизации пиктограмм с "Экспресс" */
-static bool sync_icons(list<IconInfo> &icons_to_create, list<IconInfo> &icons_to_remove)
+/* Удаление пиктограммы с диска */
+static bool remove_icon(const IconInfo &gi)
 {
-	if (!need_icons_update())
-		return true;
-	size_t n = 0;
-	list<IconInfo> _icons_to_create, _icons_to_remove;
-/* Сначала удаляем старые пиктограммы */
+	static char path[PATH_MAX];
+	snprintf(path, ASIZE(path), ICONS_FOLDER "/%s.BMP", gi.name().c_str());
+	bool ret = unlink(path) == 0;
+	if (ret)
+		log_dbg("Пиктограмма %s удалена.", path);
+	else
+		log_sys_err("Ошибка удаления пиктограммы %s:", path);
+	return ret;
+}
+
+/* Удаление пиктограмм с диска */
+template <typename container>
+static int remove_icons(const container &icons_to_remove)
+{
+	int ret = 0;
 	for (const auto &p : icons_to_remove){
 		if (remove_icon(p))
-			n++;
-		else
-			_icons_to_remove.push_back(p);
+			ret++;
 	}
-	icons_to_remove.assign(_icons_to_remove.cbegin(), _icons_to_remove.cend());
-/* Затем закачиваем новые */
-	if (!icons_to_create.empty())
+	return ret;
+}
+
+/* Начало синхронизации пиктограмм с "Экспресс" */
+static bool sync_icons(list<IconInfo> &icons_to_create)
+{
+	if (need_icons_sync() && !icons_to_create.empty())
 		send_icon_request(icons_to_create.front());
 	return true;
 }
@@ -520,10 +518,10 @@ static bool sync_icons(list<IconInfo> &icons_to_create, list<IconInfo> &icons_to
 bool sync_icons_sprn()
 {
 	bool ret = true;
-	if (need_icons_update_sprn()){
+	if (need_icons_sync_sprn()){
 		req_type = req_icon_sprn;
 		icons_to_create_sprn_ptr = icons_to_create_sprn.cbegin();
-		ret = sync_icons(icons_to_create_sprn, icons_to_remove_sprn);
+		ret = sync_icons(icons_to_create_sprn);
 	}else
 		ret = sync_icons_kkt();
 	return ret;
@@ -532,12 +530,75 @@ bool sync_icons_sprn()
 bool sync_icons_kkt()
 {
 	bool ret = true;
-	if (need_icons_update_kkt()){
+	if (need_icons_sync_kkt()){
 		req_type = req_icon_kkt;
 		icons_to_create_kkt_ptr = icons_to_create_kkt.cbegin();
-		ret = sync_icons(icons_to_create_kkt, icons_to_remove_kkt);
+		ret = sync_icons(icons_to_create_kkt);
 	}else
 		ret = sync_patterns();
+	return ret;
+}
+
+/* Удаление ненужных пиктограмм */
+static int adjust_stored_icons(const list<IconInfo> &x3_icons, bool (*find_fn)(list<IconInfo> &))
+{
+	log_dbg("%d x3_icons.", x3_icons.size());
+	int ret = 0;
+	list<IconInfo> stored_icons;
+	find_fn(stored_icons);
+	std::map<uint8_t, vector<IconInfo>> icons;
+/* Создаём список пиктограмм на диске с учётом повторяющихся идентификаторов */
+	for (const auto &p : stored_icons){
+		uint8_t id = p.id();
+		auto pp = icons.find(id);
+		if (pp == icons.end())
+			icons[id].push_back(p);
+		else
+			pp->second.push_back(p);
+	}
+/* Сортируем списки пиктограмм для каждого идентификатора по убыванию даты */
+	for (auto &p : icons){
+		if (p.second.size() > 1)
+			sort(p.second.begin(), p.second.end(), [](const auto &a, const auto &b){
+				return a.isNewer(b);
+				});
+	}
+/* Удаляем ненужные элементы */
+	for (auto &p : icons){
+		auto &v = p.second;
+		auto px3 = find_if(x3_icons.begin(), x3_icons.end(), [p](const auto &gi){
+			return gi.id() == p.first;});
+		if (px3 == x3_icons.end())
+			v.erase(v.begin());
+		else{
+			auto pp = find_if(v.begin(), v.end(), [px3](const auto &gi){
+				return gi.isSameDate(*px3);});
+			if (pp == v.end())
+				v.erase(v.begin());
+			else
+				v.erase(pp);
+		}
+		if (!v.empty())
+			ret += remove_icons(v);
+	}
+	return ret;
+}
+
+static inline int adjust_stored_icons_sprn()
+{
+	return adjust_stored_icons(x3_icons_sprn, find_stored_icons_sprn);
+}
+
+static inline int adjust_stored_icons_kkt()
+{
+	return adjust_stored_icons(x3_icons_kkt, find_stored_icons_kkt);
+}
+
+int adjust_stored_icons()
+{
+	int ret = 0;
+	ret += adjust_stored_icons_sprn();
+	ret += adjust_stored_icons_kkt();
 	return ret;
 }
 

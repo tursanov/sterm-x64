@@ -8,15 +8,20 @@
 __BEGIN_DECLS
 
 extern bool check_x3_icons(const uint8_t *data, size_t len);
-extern bool need_icons_update_sprn(void);
-extern bool need_icons_update_kkt(void);
-static inline bool need_icons_update(void)
+extern bool has_x3_icons(void);
+extern void clr_x3_icons(void);
+extern bool need_icons_sync_sprn(void);
+extern bool need_icons_sync_kkt(void);
+static inline bool need_icons_sync(void)
 {
-	return need_icons_update_sprn() || need_icons_update_kkt();
+	return need_icons_sync_sprn() || need_icons_sync_kkt();
 }
 extern bool sync_icons_sprn(void);
 extern bool sync_icons_kkt(void);
 extern void on_response_icon(void);
+
+/* Удаление ненужных пиктограмм с диска */
+extern int adjust_stored_icons(void);
 
 /* Обновление пиктограмм в БПУ */
 extern bool update_sprn_icons(void);

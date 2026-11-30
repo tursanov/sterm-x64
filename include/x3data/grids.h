@@ -8,11 +8,13 @@
 __BEGIN_DECLS
 
 extern bool check_x3_grids(const uint8_t *data, size_t len);
-extern bool need_grids_update_sprn(void);
-extern bool need_grids_update_kkt(void);
-static inline bool need_grids_update(void)
+extern bool has_x3_grids(void);
+extern void clr_x3_grids(void);
+extern bool need_grids_sync_sprn(void);
+extern bool need_grids_sync_kkt(void);
+static inline bool need_grids_sync(void)
 {
-	return need_grids_update_sprn() || need_grids_update_kkt();
+	return need_grids_sync_sprn() || need_grids_sync_kkt();
 }
 extern bool sync_grids_sprn(void);
 extern bool sync_grids_kkt(void);

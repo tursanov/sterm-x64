@@ -32,6 +32,7 @@ public:
 
 /* Сравнение двух таблиц XSLT по дате создания */
 	bool isNewer(const XSLTInfo &xi) const {return _date > xi._date;}
+	bool isSameDate(const XSLTInfo &ii) const {return _date == ii._date;}
 
 /* Разбор имени файла */
 	bool parse(const char *name);

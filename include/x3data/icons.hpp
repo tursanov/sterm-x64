@@ -67,6 +67,7 @@ public:
 
 /* Сравнение двух пиктограмм по дате создания */
 	bool isNewer(const IconInfo &ii) const {return _date > ii._date;}
+	bool isSameDate(const IconInfo &ii) const {return _date == ii._date;}
 
 /* Разбор имени файла */
 	bool parse(const char *name);

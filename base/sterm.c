@@ -3304,6 +3304,16 @@ static bool need_apc(void)
 	return ret;
 }
 
+static bool has_x3_data(void)
+{
+	return has_x3_grids() || has_x3_icons() /*|| has_x3_xslt()*/;
+}
+
+static int adjust_stored_x3_data(void)
+{
+	return adjust_stored_grids() + adjust_stored_icons() /*+ adjust_stored_xslt()*/;
+}
+
 /* Запрос синхронизации данных с "Экспресс" */
 static bool x3data_sync_dlg(void)
 {
@@ -3380,7 +3390,7 @@ static void x3data_nosync_dlg(void)
 	message_box("ВНИМАНИЕ", "Вы отказались от синхронизации данных с \"Экспресс\". "
 		"Повторная попытка синхронизации произойдёт при следующей инициализации терминала.",
 		dlg_yes, DLG_BTN_YES, al_center);
-	adjust_stored_grids();
+	adjust_stored_x3_data();
 	redraw_term(true, main_title);
 }
 
@@ -3444,7 +3454,7 @@ void x3data_sync_report_dlg(void)
 	if (err_ptr != NULL)
 		show_error();
 	rc = message_box("СИНХРОНИЗАЦИЯ ДАНН\x9bХ", msg, dlg_yes, DLG_BTN_YES, al_center);
-	adjust_stored_grids();
+	adjust_stored_x3_data();
 	redraw_term(true, main_title);
 }
 
@@ -3535,7 +3545,8 @@ static void on_response(bool *need_sync_dev_data)
 							begin_x3data_sync();
 						else
 							x3data_nosync_dlg();
-					}
+					}else if (has_x3_data())
+						adjust_stored_x3_data();
 				}
 			}
 			if (!apc)
@@ -3717,14 +3728,10 @@ bool process_term(void)
 		if ((req_type != req_regular) && need_sync_dev_data){
 			resp_handling = false;
 			x3data_sync_report_dlg();
-			if (need_grids_update_sprn())
-				update_sprn_grids();
-			if (need_icons_update_sprn())
-				update_sprn_icons();
-			if (need_grids_update_kkt())
-				update_kkt_grids();
-			if (need_icons_update_kkt())
-				update_kkt_icons();
+			update_sprn_grids();
+			update_sprn_icons();
+			update_kkt_grids();
+			update_kkt_icons();
 		}
 	}
 	return true;
