@@ -395,35 +395,35 @@ bool sync_xslt()
 }
 
 /* Удаление ненужных таблиц XSLT */
-static int adjust_stored_xslts(const list<GridInfo> &x3_xslts, bool (*find_fn)(list<GridInfo> &))
+static int adjust_stored_xslt(const list<XSLTInfo> &x3_xslt, bool (*find_fn)(list<XSLTInfo> &))
 {
-	log_dbg("%d x3_xslts.", x3_xslts.size());
+	log_dbg("%d x3_xslt.", x3_xslt.size());
 	int ret = 0;
-	list<GridInfo> stored_xslts;
-	find_fn(stored_xslts);
-	std::map<uint8_t, vector<GridInfo>> xslts;
+	list<XSLTInfo> stored_xslt;
+	find_fn(stored_xslt);
+	std::map<uint8_t, vector<XSLTInfo>> xslt;
 /* Создаём список таблиц XSLT на диске с учётом повторяющихся идентификаторов */
-	for (const auto &p : stored_xslts){
+	for (const auto &p : stored_xslt){
 		uint8_t id = p.id();
-		auto pp = xslts.find(id);
-		if (pp == xslts.end())
-			xslts[id].push_back(p);
+		auto pp = xslt.find(id);
+		if (pp == xslt.end())
+			xslt[id].push_back(p);
 		else
 			pp->second.push_back(p);
 	}
 /* Сортируем списки таблиц XSLT для каждого идентификатора по убыванию даты */
-	for (auto &p : xslts){
+	for (auto &p : xslt){
 		if (p.second.size() > 1)
 			sort(p.second.begin(), p.second.end(), [](const auto &a, const auto &b){
 				return a.isNewer(b);
 				});
 	}
 /* Удаляем ненужные элементы */
-	for (auto &p : xslts){
+	for (auto &p : xslt){
 		auto &v = p.second;
-		auto px3 = find_if(x3_xslts.begin(), x3_xslts.end(), [p](const auto &gi){
+		auto px3 = find_if(x3_xslt.begin(), x3_xslt.end(), [p](const auto &gi){
 			return gi.id() == p.first;});
-		if (px3 == x3_xslts.end())
+		if (px3 == x3_xslt.end())
 			v.erase(v.begin());
 		else{
 			auto pp = find_if(v.begin(), v.end(), [px3](const auto &gi){

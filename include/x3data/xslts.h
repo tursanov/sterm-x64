@@ -8,6 +8,8 @@
 __BEGIN_DECLS
 
 extern bool check_x3_xslt(const uint8_t *data, size_t len);
+extern bool has_x3_xslt(void);
+extern void clr_x3_xslt(void);
 extern bool need_xslt_sync(void);
 extern bool sync_xslt(void);
 extern void on_response_xslt(void);
