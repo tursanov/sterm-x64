@@ -261,8 +261,10 @@ static void check_stored_grids(const list<GridInfo> &x3_grids, list<GridInfo> &g
 		for (const auto &p1 : stored_grids){
 			if (p1.id() != p.id())
 				;
-			else if (p.isSameDate(p1))
+			else if (p.isSameDate(p1)){
 				found = true;
+				break;
+			}
 		}
 		if (!found)
 			grids_to_create.push_back(p);

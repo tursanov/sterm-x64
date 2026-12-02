@@ -1978,7 +1978,7 @@ static void clr_x3_data(void)
 {
 	clr_x3_grids();
 	clr_x3_icons();
-//	clr_x3_xslt();
+	clr_x3_xslt();
 }
 
 /* Предварительная обработка ответа */

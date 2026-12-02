@@ -225,8 +225,10 @@ static void check_stored_icons(const list<IconInfo> &x3_icons, list<IconInfo> &i
 		for (const auto &p1 : stored_icons){
 			if (p1.id() != p.id())
 				;
-			else if (p.isSameDate(p1))
+			else if (p.isSameDate(p1)){
 				found = true;
+				break;
+			}
 		}
 		if (!found)
 			icons_to_create.push_back(p);

@@ -3306,12 +3306,12 @@ static bool need_apc(void)
 
 static bool has_x3_data(void)
 {
-	return has_x3_grids() || has_x3_icons() /*|| has_x3_xslt()*/;
+	return has_x3_grids() || has_x3_icons() || has_x3_xslt();
 }
 
 static int adjust_stored_x3_data(void)
 {
-	return adjust_stored_grids() + adjust_stored_icons() /*+ adjust_stored_xslt()*/;
+	return adjust_stored_grids() + adjust_stored_icons() + adjust_stored_xslt();
 }
 
 /* Запрос синхронизации данных с "Экспресс" */

@@ -14,6 +14,9 @@ extern bool need_xslt_sync(void);
 extern bool sync_xslt(void);
 extern void on_response_xslt(void);
 
+/* Удаление ненужных таблиц XSLT с диска */
+extern int adjust_stored_xslt(void);
+
 __END_DECLS
 
 #endif		/* X3DATA_XSLTS_H */
