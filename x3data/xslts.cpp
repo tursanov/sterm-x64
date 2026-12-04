@@ -360,15 +360,18 @@ static bool remove_xslt(const XSLTInfo &xi)
 			if (mask & (1 << i))
 				path[idx] |= 0x20;
 		}
-		if (unlink(path) == 0)
+		if (unlink(path) == 0){
+			log_dbg("Таблица %s удалена.", path);
 			n++;
-		else if (errno != ENOENT)
+		}else if (errno != ENOENT)
 			log_sys_err("Ошибка удаления таблицы XSLT %s:", path);
 	}
 	return n > 0;
 #else
 	bool ret = unlink(path) == 0;
-	if (!ret)
+	if (ret)
+		log_dbg("Таблица %s удалена.", path);
+	else
 		log_sys_err("Ошибка удаления таблицы XSLT %s:", path);
 	return ret;
 #endif		/* __SMART_X3_DATA_REMOVE__ */
