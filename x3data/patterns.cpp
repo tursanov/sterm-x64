@@ -135,10 +135,11 @@ static int clr_old_patterns()
 			log_sys_err("Ошибка получения информации о файле %s:", path);
 		else if (((st.st_mode & S_IFMT) == S_IFREG) ||
 				((st.st_mode & S_IFMT) == S_IFLNK)){
-			if (unlink(path) == -1)
-				log_sys_err("Ошибка удаления файла %s:", path);
-			else
+			if (unlink(path) == 0){
+				log_dbg("Файл %s удалён.", path);
 				ret++;
+			}else
+				log_sys_err("Ошибка удаления файла %s:", path);
 		}
 	}
 	free(names);

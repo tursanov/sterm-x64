@@ -361,7 +361,7 @@ static bool remove_xslt(const XSLTInfo &xi)
 				path[idx] |= 0x20;
 		}
 		if (unlink(path) == 0){
-			log_dbg("Таблица %s удалена.", path);
+			log_dbg("Таблица XSLT %s удалена.", path);
 			n++;
 		}else if (errno != ENOENT)
 			log_sys_err("Ошибка удаления таблицы XSLT %s:", path);
@@ -370,7 +370,7 @@ static bool remove_xslt(const XSLTInfo &xi)
 #else
 	bool ret = unlink(path) == 0;
 	if (ret)
-		log_dbg("Таблица %s удалена.", path);
+		log_dbg("Таблица XSLT %s удалена.", path);
 	else
 		log_sys_err("Ошибка удаления таблицы XSLT %s:", path);
 	return ret;
