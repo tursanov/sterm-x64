@@ -168,7 +168,7 @@ static void restore_sigterm_handler(void)
 static void sigterm_handler(int n)
 {
 	log_info("Получен SIGTERM (n = %d).", n);
-	restore_sigterm_handler();
+//	restore_sigterm_handler();
 	longjmp(jmp, RET_SIGTERM);
 //	sigterm_caught = true;
 }
@@ -179,7 +179,7 @@ static void set_sigterm_handler(void)
 	struct sigaction sa;
 	memset(&sa, 0, sizeof(sa));
 	sa.sa_handler = sigterm_handler;
-	sa.sa_flags = SA_RESETHAND;
+	sa.sa_flags = 0 /*SA_RESETHAND*/;
 	sigaction(SIGTERM, &sa, NULL);
 }
 
@@ -1306,8 +1306,6 @@ static bool create_term(void)
 #endif
 	init_term(kt == key_reg);
 	redraw_term(true, main_title);
-	if (show_usb_msg())
-		redraw_term(true, main_title);
 	return true;
 }
 
@@ -3754,9 +3752,11 @@ int main(int argc, char **argv)
 		ret_val = RET_NORMAL;
 	else if (create_term()){
 		ret_val = setjmp(jmp);
-		if (ret_val == RET_NORMAL)
+		if (ret_val == RET_NORMAL){
+			if (show_usb_msg())
+				redraw_term(true, main_title);
 			while(process_term());
-		else
+		}else
 			log_info("Вызван longjmp(%d).", ret_val);
 		release_term();
 	}else
