@@ -22,6 +22,7 @@
 #include "kkt/fd/fd.h"
 #include "kkt/fd/tlv.h"
 #include "kkt/fdo.h"
+#include "termlog.h"
 
 /* Скроллбар справа от области корзины */
 #define CART_SCROLLBAR_WIDTH       4    /* толщина ползунка/трека */
@@ -1705,6 +1706,7 @@ static bool cart_set_phone_or_email(selected_docs_t *sd)
 void process_non_cash_items(selected_docs_t *sd)
 {
     printf("process_non_cash_items start\n");
+    log_info("Обработка документов за безналичный расчёт");
     
     if (!can_show_pos())
     {
@@ -1712,6 +1714,7 @@ void process_non_cash_items(selected_docs_t *sd)
 		"проведена инициализация терминала и в АСУ \"Экспресс\" отправлен "
 		"хотя бы один прикладной запрос.", dlg_yes, 0, al_center);
         ui_cart_redraw_all();
+        log_info("Не отправлен прикладной запрос");
         return;
     }
 
@@ -1721,6 +1724,7 @@ void process_non_cash_items(selected_docs_t *sd)
             "НЕ ВСЕ НОМЕРА ДОКУМЕНТОВ БЛИ ПОГАШЕН. ПОГАСИТЕ ДОКУМЕНТ И ПОВТОРИТЕ ОПЕРАЦИЮ",
             dlg_yes, 0, al_center);
         ui_cart_redraw_all();
+        log_info("Не все номера документов были погашены");
         return;
     }
     
@@ -1730,9 +1734,11 @@ void process_non_cash_items(selected_docs_t *sd)
         fprintf(stderr,
             "process_non_cash_items: пользователь отменил ввод email/phone\n");
         ui_cart_redraw_all();
+        log_info("Отказ установки email или телефона");
         return;
     }    
     
+    log_info("Подготовка к обработке - установка временной метки для документов");
     uint8_t code = 0xa3;
     
     if (sd->sc->val->type == CANCEL_NON_CASH_ITEMS
@@ -1767,6 +1773,7 @@ void process_non_cash_items(selected_docs_t *sd)
     }
     
     AD_save();
+    log_info("Временные метки для документов установлены, запуск ИПТ");
     
     bank_items_t *bi = get_bank_items(&sd->dlist);
     
@@ -1800,8 +1807,11 @@ void process_non_cash_items(selected_docs_t *sd)
     {
         message_box("Ошибка", "Ошибка при работе с ИПТ. Проверьте подключение ИПТ.", dlg_yes, 0, al_center);
         ui_cart_redraw_all();
+        log_info("Ошибка при работе с ИПТ");
         return;
     }
+
+    log_info("Документы в ИПТ обработаны, запись информации об обработке в корзину и архив");
     
     if (resp->res_code == POS_QUERY_SUCCESS
         || resp->res_code == POS_QUERY_INCOMPLETED
@@ -1867,13 +1877,17 @@ void process_non_cash_items(selected_docs_t *sd)
         list_clear(&_ad->archive_items);
         AD_archive_save();
     }
+    log_info("Запись информации об обработке в корзину и архив завершена");
 }
 
 void process_docs()
 {
     selected_docs_t sd;
     memset(&sd, 0, sizeof(sd));
+    log_info("Начало обработки документов");
+    log_info("Получение выбранных документов");
     get_selected_docs(&sd);
+    log_info("Выбранные документы получены");
     
     char type = ui_sel_subcart->val->type;
     
@@ -1882,7 +1896,7 @@ void process_docs()
         sd.has_unprocessed_bank_op,
         sd.has_y,
         sd.sum.e);
-
+        
     if ((type == NON_CASH_ITEMS
             || type == CANCEL_REFUND_NON_CASH_ITEMS
             || type == REFUND_NON_CASH_ITEMS
@@ -1893,7 +1907,9 @@ void process_docs()
             && sd.sum.e > 0)
     {
         printf("process_docs: process_non_cash_items\n");
+        log_info("Начало обработки безналичных документов");
         process_non_cash_items(&sd);
+        log_info("Окончание обработки безналичных документов");
 
         /*
          * После успешной оплаты по карте  сразу печатаем чек.
@@ -1930,12 +1946,15 @@ void process_docs()
     else
     {
         printf("process_docs: process_print_docs\n");
+        log_info("Начало обработки документов за наличные");
         process_print_docs(&sd, false);
+        log_info("Окончание обработки документов за наличные");
         ui_cart_redraw_all();
     }
 
     free_selected_docs(&sd);
     
+    log_info("Окончание обработки документов");
     printf("process_docs end\n");
 }
 
@@ -2086,6 +2105,8 @@ int check_last_cheque(void)
 
 void process_print_docs(selected_docs_t* sd, bool phone_prompted)
 {
+    log_info("Проверка, что нет необработанных чеков");
+
     if (current_cheque_active()) {
         if (current_cheque_state == CURRENT_CHEQUE_MATCH) {
             message_box("Ошибка",
@@ -2099,6 +2120,7 @@ void process_print_docs(selected_docs_t* sd, bool phone_prompted)
                 "с использованием жетона Администратора.",
                 dlg_yes, 0, al_center);
         }
+        log_info("Есть необработанный чек, завершаем выполнение");
         return;
     }
 
@@ -2115,25 +2137,33 @@ void process_print_docs(selected_docs_t* sd, bool phone_prompted)
         if (!cart_set_phone_or_email(sd)) {
             fprintf(stderr,
                 "process_print_docs: отмена ввода email/phone\n");
+            log_info("Отмена установки email или телефона, завершаем выполнение");
             return;
         }
     }
+
+    log_info("Начинаем печать чеков");
 
     /* Всегда: сначала i=0 (минусы/подчинённые с противоположным знаком),
      * затем i=1 (плюсы/главный и подчинённые с его знаком).
      * Главный документ всегда в бакете 1  удаляется последним,
      * промежуточных сирот не возникает. */
+     
     for (int i = 0; i < 2; i++) {
         list_t *list = &sd->klist_by_p[i];
         if (list->count == 0) continue;
+        int n = i == 0 ? 2 : 1;
 
         set_printing_state(list, PRINT_STATE_PRINTING);
 
+        log_info("Печать %d чека", n);
         bool ret = print_cheque(sc->val, list);
+        log_info("Печать %d чека завершена", n);
 
         printf("process_print_docs: last_cheque_process_started: %d\n",
                last_cheque_process_started);
 
+        log_info("Запись корзины после печати %d чека", n);
         if (ret) {
             AD_remove_K_list(list);
             current_cheque_end();
@@ -2144,6 +2174,7 @@ void process_print_docs(selected_docs_t* sd, bool phone_prompted)
             if (current_cheque_active())
                 current_cheque_end();
         }
+        log_info("Запись корзины после печати %d чека завершена", n);
 
         if (!ret) break;
     }
@@ -2224,6 +2255,8 @@ static bool fa_create_doc1(uint16_t doc_type, const uint8_t *pattern_footer,
 bool print_cheque(SubCart *sc, list_t *klist)
 {
     size_t doc_count = 0;
+
+    log_info("Печать чека: формирование данных для печати чека");
     
     S sum;
     K_list_calc_sum(klist, &sum);
@@ -2347,9 +2380,15 @@ bool print_cheque(SubCart *sc, list_t *klist)
 		}
 		doc_count++;
 	}
+
+    log_info("Печать чека: формирование данных для печати чека завершено");
 	
-    if (doc_count == 0)
+    if (doc_count == 0) {
+        log_info("Печать чека: нет документов для печати");
         return true;
+    }
+
+    log_info("Печать чека: подготовка к печати - проверки");
 
     /* --- 1. Спросить статус ККТ: last_doc_number и serial_number --- */
     struct kkt_fs_status fs_st;
@@ -2379,6 +2418,10 @@ bool print_cheque(SubCart *sc, list_t *klist)
         return false;
     }    
 
+    log_info("Печать чека: подготовка к печати - проверки завершены");
+
+    log_info("Печать чека: подготовка к печати - сохраняем текущий чек");
+
     /* --- 2. Начать снимок current_cheque --- */
     uint32_t expected_doc_no = fs_st.last_doc_nr + 1;
     current_cheque_begin(klist,
@@ -2400,11 +2443,17 @@ bool print_cheque(SubCart *sc, list_t *klist)
 
 	uint8_t* pattern_footer = NULL;
 	size_t pattern_footer_size = 0;
+	
+    log_info("Печать чека: подготовка к печати - текущий чек сохранён");
+
+    log_info("Печать чека: отправка на печать");
 
     /* --- 4. Печать --- */
     bool ok = fa_create_doc1(CHEQUE, pattern_footer, pattern_footer_size,
                              has_email_or_phone,
                              update_cheque, NULL);
+
+    log_info("Печать чека: чек обработан");
 
     /* --- 5. Успех/неудача --- */
     if (ok && last_cheque_process_started) {
@@ -2412,6 +2461,8 @@ bool print_cheque(SubCart *sc, list_t *klist)
         current_cheque_end();
         return true;
     }
+
+    log_info("Печать чека: завершение операции печати");
 
     /* Не напечатался или ошибка  снимок остаётся.
      * НЕ снимаем PRINTING, чтобы CheckLastCheque сработал
