@@ -1751,11 +1751,15 @@ void process_non_cash_items(selected_docs_t *sd)
     
     strftime(dt, sizeof(dt), "%Y%m%d%H%M%S", &tm);
     
+    uint32_t invoice = 0;
+    
     for (list_item_t *li = sd->dlist.head; li; li = li->next)
     {
         D *d = LIST_ITEM(li, D);
         d->k->bank_state = code;
         
+        if (d->k->c != 0 && invoice == 0)
+            invoice = d->k->c;
     
         if (d->k->bank_dt)
             free(d->k->bank_dt);    
@@ -1773,6 +1777,7 @@ void process_non_cash_items(selected_docs_t *sd)
     {
         .amount = bi->amount,
         .order_id = bi->order_id,
+        .invoice = invoice,
         .can_edit = false,
         .time = t,
         .ords = bi->ords,
