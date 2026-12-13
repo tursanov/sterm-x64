@@ -61,6 +61,7 @@ static int current_cheque_state = CURRENT_CHEQUE_NONE;
 static bool cart_toggle_document(ui_subcart_t *sc, ui_doc_t *doc, bool ctrl);
 static void ui_cart_process_delete(void);
 static void ui_cart_move_subcart(bool up);
+static bool cart_has_docs_pending_printing(void);   /* NEW */
 int check_last_cheque(void);
 
 extern void after_silent_create_doc(uint8_t doc_type, uint32_t doc_no, uint32_t doc_sign);
@@ -810,13 +811,13 @@ static void ui_cart_move_subcart(bool up)
         return;
         
     /*
-     * Пока есть чек с ошибкой формирования  не даём менять порядок
-     * подкорзин: оператор должен сначала обработать ошибочный чек,
-     * а не путаться в новом порядке.
+     * Пока в корзине есть документы, ожидающие печати (bank_state ==
+     * SUCCESS) или идёт формирование чека  менять порядок подкорзин
+     * нельзя: сначала нужно напечатать предназначенные для печати
+     * документы, чтобы оператор не перепутал их с новым порядком.
      */
-    if (current_cheque_active())
-        return;
-        
+    if (cart_has_docs_pending_printing())
+        return;        
 
     int src = ui_sel_subcart_index;
     int dst = up ? src - 1 : src + 1;
@@ -993,6 +994,42 @@ static bool in_check_state(D *d)
     return d->k->check_state;
 }
 
+/*
+ * true, если в корзине есть документы, ожидающие печати
+ * (bank_state == BANK_STATE_SUCCESS), либо идёт формирование чека.
+ *
+ * Пока такие документы есть, менять выделение и порядок подкорзин
+ * нельзя: сначала нужно напечатать предназначенные для печати
+ * документы. Это включает и застрявший случай, когда печать
+ * сорвалась до current_cheque_begin()  тогда current_cheque_active()
+ * уже false, но bank_state у оплаченных документов остался SUCCESS.
+ */
+bool cart_has_docs_pending_printing(void)
+{
+    if (ui_cart == NULL)
+        return false;
+
+    if (current_cheque_active())
+        return true;
+
+    for (int i = 0; i < ui_cart->subcart_count; i++) {
+        ui_subcart_t *sc = &ui_cart->subcarts[i];
+        for (int j = 0; j < sc->doc_count; j++) {
+            D *d = sc->docs[j].val;
+            if (d == NULL)
+                continue;
+            if (in_print_state(d))
+                return true;
+            for (list_item_t *li = d->related.head; li; li = li->next) {
+                K *k = LIST_ITEM(li, K);
+                if (k->bank_state == BANK_STATE_SUCCESS)
+                    return true;
+            }
+        }
+    }
+
+    return false;
+}
 
 void get_doc_selection(list_t* sel)
 {
@@ -1820,31 +1857,51 @@ void process_non_cash_items(selected_docs_t *sd)
         for (list_item_t *li = sd->dlist.head; li; li = li->next)
         {
             D *d = LIST_ITEM(li, D);
-            
+        
             for (list_item_t *li1 = d->related.head; li1; li1 = li1->next)
             {
                 K *k = LIST_ITEM(li1, K);
-                
-                if (k->c == 0 && resp->res_code == POS_QUERY_SUCCESS)
+            
+                if (resp->res_code == POS_QUERY_SUCCESS)
                 {
-                    k->c = resp->invoice;
-                    k->check_state = resp->res_code == POS_QUERY_CHECK_SBP;
-                    k->bank_state = resp->res_code == POS_QUERY_CHECK_SBP
-                        ? BANK_STATE_NONE
-                        : BANK_STATE_SUCCESS;
-                        
-                    if (k->y->op != '*')
-                    {
-                        list_add(&_ad->archive_items, k);
-                    }
-                }
+                    /*
+                     * Номер новой квитанции присваиваем ТОЛЬКО если его
+                     * ещё нет (D/E  оплата/доплата). Для C/G/F k->c уже
+                     * содержит номер исходной квитанции и не должен
+                     * перезаписываться.
+                     */
+                    bool is_new_invoice = (k->c == 0);
+                    if (is_new_invoice)
+                        k->c = resp->invoice;
                 
+                    /*
+                     * Статус готово к печати выставляем для ВСЕХ типов
+                     * операций, включая отмены (C/G) и возвраты (F).
+                     * Раньше для C/G/F с уже заданным k->c этот блок
+                     * целиком пропускался, bank_state оставался исходным
+                     * (0xa4/0xa5), и UI показывал КАРТА ОТМЕНА /
+                     * КАРТА ВОЗВРАТ вместо ПЕЧАТЬ ЧЕКА.
+                     */
+                    k->check_state = false;
+                    k->bank_state = BANK_STATE_SUCCESS;
+                
+                    /*
+                     * Архив  как и раньше, только для новых оплат.
+                     * Отмены/возвраты в архив не попадают  поведение
+                     * сохранено.
+                     */
+                    if (is_new_invoice && k->y && k->y->op != '*')
+                        list_add(&_ad->archive_items, k);
+                }
+                /* POS_QUERY_CHECK_SBP и POS_QUERY_INCOMPLETED  поведение
+                 * сохранено: состояние не меняем, CheckLastCheque разберётся. */
+            
                 printf("k: %p, k->c = %d, k->bank_state = %d\n", k, k->c, k->bank_state);
             }
         }
-        
+    
         AD_archive_save();
-    }        
+    }    
     else
     {
         for (list_item_t *li = sd->dlist.head; li; li = li->next)
@@ -2549,10 +2606,12 @@ static bool cart_toggle_document(ui_subcart_t *sc, ui_doc_t *doc, bool ctrl)
         return false;
 
     /*
-     * Пока есть чек с ошибкой формирования (_ad->current.active),
-     * блокируем изменение выделения во всех подкорзинах.
+     * Пока в корзине есть документы, ожидающие печати (bank_state ==
+     * SUCCESS) или идёт формирование чека  менять порядок подкорзин
+     * нельзя: сначала нужно напечатать предназначенные для печати
+     * документы, чтобы оператор не перепутал их с новым порядком.
      */
-    if (current_cheque_active())
+    if (cart_has_docs_pending_printing())
         return false;
 
     char type = sc->val->type;

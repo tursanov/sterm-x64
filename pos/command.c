@@ -707,7 +707,7 @@ static bool pos_write_resp_param(struct pos_data_buf *buf, const char *name, int
 			break;
 		}
 		case POS_PARAM_INVOICE:
-			snprintf(val, sizeof(val), "%.7u", pos_query_params.invoice);
+			snprintf(val, sizeof(val), "%u", pos_query_params.invoice);
 			l = strlen(val);
 			break;
 		case POS_PARAM_ORDS:

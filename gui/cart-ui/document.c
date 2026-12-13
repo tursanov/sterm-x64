@@ -41,7 +41,7 @@ const char *ui_doc_get_op(ui_subcart_t *sc, ui_doc_t *d)
 	}
 	else if (t == 'D' || t == 'E')
 	{
-	    if (k->bank_state == 1)
+	    if (k->bank_state == BANK_STATE_SUCCESS)
 	    {
 	        return "…—€’œ —…Š€";
 	    }
@@ -57,7 +57,7 @@ const char *ui_doc_get_op(ui_subcart_t *sc, ui_doc_t *d)
 	}
 	else if (t == 'C' || t == 'H')
 	{
-	    return k->bank_state == 1 ? "…—€’œ —…Š€" : "Š€’€ ’Œ…€";
+	    return k->bank_state == BANK_STATE_SUCCESS ? "…—€’œ —…Š€" : "Š€’€ ’Œ…€";
 	}
 	else if (t == 'B')
 	{
@@ -81,20 +81,20 @@ const char *ui_doc_get_op(ui_subcart_t *sc, ui_doc_t *d)
 	{
 	    if (k->v == 1)
 	    {
-	        return k->bank_state == 1 ? "(‘) …—€’œ —…Š€" : "(‘) Š€’€ ‚‡‚€’";
+	        return k->bank_state == BANK_STATE_SUCCESS ? "(‘) …—€’œ —…Š€" : "(‘) Š€’€ ‚‡‚€’";
 	    }
 	    else if (k->v == 2)
 	    {
-	        return k->bank_state == 1 ? "(‚„) …—€’œ —…Š€" : "(‚„) Š€’€ ‚‡‚€’";
+	        return k->bank_state == BANK_STATE_SUCCESS ? "(‚„) …—€’œ —…Š€" : "(‚„) Š€’€ ‚‡‚€’";
 	    }
 	    else
 	    {
-	        return k->bank_state == 1 ? "…—€’œ —…Š€" : "Š€’€ ‚‡‚€’";
+	        return k->bank_state == BANK_STATE_SUCCESS ? "…—€’œ —…Š€" : "Š€’€ ‚‡‚€’";
 	    }
 	}
 	else if (t == 'G')
 	{
-        return k->bank_state == 1 ? "…—€’œ —…Š€" : "Š€’€ ’Œ…€ ‚‡‚€’";
+        return k->bank_state == BANK_STATE_SUCCESS ? "…—€’œ —…Š€" : "Š€’€ ’Œ…€ ‚‡‚€’";
 	}
 	else if (t == 'I')
 	{

@@ -36,7 +36,7 @@ extern bool cashier_set_name(const char *name);
 #define strdup _strdup
 #endif
 
-//#define TEST_PRINT
+#define TEST_PRINT
 
 extern void cart_init();
 extern void AD_print(FILE *fd);
@@ -3562,6 +3562,8 @@ void AD_print(FILE *fd) {
 			fprintf(fd, "B=%s, ", CN(k->b.s));
 			fprintf(fd, "T=%s, E=%s\n     ", CN(k->t), CN(k->e));
 			fprintf(fd, "S=%c\n     ", k->s);
+			fprintf(fd, "print_state=%d\n     ", k->print_state);
+			fprintf(fd, "bank_state=%d\n     ", k->bank_state);
 			fprintf(fd, "Y=");
 			if (k->y)
 			{
@@ -4226,6 +4228,46 @@ static void sc_sort_documents(SubCart *sc)
     free(arr);
 }
 
+static bool sc_in_process(SubCart *sc)
+{
+    for (list_item_t *li = sc->documents.head; li; li = li->next) {
+        D *d = LIST_ITEM(li, D);
+        if (d->k->print_state != PRINT_STATE_NONE ||
+            d->k->bank_state == BANK_STATE_SUCCESS)
+            return true;
+        for (list_item_t *lj = d->related.head; lj; lj = lj->next) {
+            K *k = LIST_ITEM(lj, K);
+            if (k->print_state != PRINT_STATE_NONE ||
+                k->bank_state == BANK_STATE_SUCCESS)
+                return true;
+        }
+    }
+    return false;
+}
+
+static void sc_move_printing_first(SubCart **arr, size_t n)
+{
+    SubCart *tmp[MAX_SUB_CART];
+    size_t m = 0;
+
+    /* сначала  подкорзины с печатью (порядок сохраняется) */
+    for (size_t i = 0; i < n; i++)
+        if (sc_in_process(arr[i])) {
+            printf("SC_IN_PROCESS: true\n");
+            tmp[m++] = arr[i];
+        }
+
+    /* затем все остальные, в прежнем порядке */
+    for (size_t i = 0; i < n; i++)
+        if (!sc_in_process(arr[i])) {
+            printf("SC_IN_PROCESS: false\n");
+            tmp[m++] = arr[i];
+        }
+
+    memcpy(arr, tmp, n * sizeof(SubCart *));
+}
+
+
 /* ========================== Public entry point =========================== */
 
 /*
@@ -4248,8 +4290,11 @@ void cart_order(void)
 
     /* 2) переупорядочивание по b_o (SubCartOrder) */
     sc_apply_subcart_order(tmp, n, cart.ordered, &cart.ordered_count);
+    
+    /* 3) НОВОЕ: подкорзины с идущей печатью  всегда вперёд */
+    sc_move_printing_first(cart.ordered, cart.ordered_count);
 
-    /* 3) сортировка документов внутри подкорзин */
+    /* 4) сортировка документов внутри подкорзин */
     for (size_t i = 0; i < cart.ordered_count; i++)
         sc_sort_documents(cart.ordered[i]);
 }
@@ -4313,6 +4358,7 @@ bool sub_cart_items_disabled(SubCart *sc)
     }
     return false;
 }
+
 
 bool sub_cart_is_mirror_k(K *x, K *y)
 {
