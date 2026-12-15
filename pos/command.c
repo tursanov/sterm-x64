@@ -216,6 +216,7 @@ static int get_param_type(char *name)
 		{POS_PARAM_FRAGMENTATION_STR,	POS_PARAM_FRAGMENTATION},
 		{POS_PARAM_POS_IDS_STR,		POS_PARAM_POS_IDS},
 		{POS_PARAM_FIRST_ANSWER_STR,	POS_PARAM_FIRST_ANSWER},
+		{POS_PARAM_ST_CLEAR_STR,	POS_PARAM_ST_CLEAR},
 	};
 	if (name == NULL)
 		return POS_PARAM_UNKNOWN;
@@ -431,6 +432,9 @@ static void make_pos_info(void)
 				break;
 			case POS_PARAM_FIRST_ANSWER:
 				pos_info.first_answer = true;
+				n++;
+				break;
+			case POS_PARAM_ST_CLEAR:
 				n++;
 				break;
 		}
@@ -965,6 +969,7 @@ bool pos_prepare_request_info(void)
 		{POS_PARAM_SERVERS_STR,		POS_PARAM_SERVERS,	false},
 		{POS_PARAM_POS_IDS_STR,		POS_PARAM_POS_IDS,	false},
 		{POS_PARAM_FIRST_ANSWER_STR,	POS_PARAM_FIRST_ANSWER,	false},
+		{POS_PARAM_ST_CLEAR_STR,	POS_PARAM_ST_CLEAR,	false},
 	};
 	return pos_prepare_request(params, ASIZE(params));
 }

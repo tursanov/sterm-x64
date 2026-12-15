@@ -74,8 +74,9 @@ extern pos_response_param_list_t resp_param_list;
 #define POS_PARAM_FAMIO_STR	"FAMIO"		/* используется в СБП */
 #define POS_PARAM_RFNDINFO_STR	"RFNDINFO"	/* используется при возврате */
 #define POS_PARAM_FRAGMENTATION_STR	"SUPPORT_FRAGMENTATION"	/* поддержка печати фрагментами на ККТ */
-#define POS_PARAM_POS_IDS_STR	"ID_POS_LIST"	/* используется для отладки */
-#define POS_PARAM_FIRST_ANSWER_STR	"FIRST_ANSWER"	/* используется для отладки */
+#define POS_PARAM_POS_IDS_STR	"ID_POS_LIST"	/* список идентификаторов ИПТ, приписанных данному ИПТ */
+#define POS_PARAM_FIRST_ANSWER_STR	"FIRST_ANSWER"	/* первый ответ на запрос функционала ИПТ */
+#define POS_PARAM_ST_CLEAR_STR	"AFTER_CLEAR_STATE"	/* ИПТ загружен после очистки состояния  */
 
 /* Типы параметров */
 enum {
@@ -112,6 +113,7 @@ enum {
 	POS_PARAM_FRAGMENTATION,
 	POS_PARAM_POS_IDS,
 	POS_PARAM_FIRST_ANSWER,
+	POS_PARAM_ST_CLEAR,
 };
 
 /* Имеются незавершённые операции ИПТ */
